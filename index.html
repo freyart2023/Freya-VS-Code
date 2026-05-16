@@ -4862,16 +4862,41 @@
        APP — ROUTER
     ═══════════════════════════════════════════════ */
 
+    const ROUTABLE_PAGES = new Set([
+      'home','shop','cart','about','faq','collections','account','checkout','admin','wishlist'
+    ]);
+
+    function pageFromHash() {
+      // Hash may be plain "#admin" or shop-filter form "#shop:q=..."
+      const raw = window.location.hash.replace(/^#/, '').split(':')[0];
+      return ROUTABLE_PAGES.has(raw) ? raw : 'home';
+    }
+
     function App() {
-      const [currentPage,    setCurrentPage]    = useState('home');
+      const [currentPage,    setCurrentPage]    = useState(pageFromHash);
       const [currentProduct, setCurrentProduct] = useState(null);
       const [currentOrder,   setCurrentOrder]   = useState(null);
+
+      // Sync browser back/forward → React state
+      useEffect(() => {
+        const onHashChange = () => {
+          setCurrentPage(pageFromHash());
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        window.addEventListener('hashchange', onHashChange);
+        return () => window.removeEventListener('hashchange', onHashChange);
+      }, []);
 
       const navigate = useCallback((page, data = null) => {
         setCurrentPage(page);
         if (data !== null) {
           if (page === 'order-success') setCurrentOrder(data);
           else                          setCurrentProduct(data);
+        }
+        // Push hash so the URL is shareable and back-button works.
+        // Data-dependent pages (product detail, order result) are not deep-linkable.
+        if (ROUTABLE_PAGES.has(page)) {
+          window.location.hash = page === 'home' ? '' : page;
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }, []);
